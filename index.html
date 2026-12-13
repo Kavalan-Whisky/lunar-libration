@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月相與天平動 Lunar Libration — 為什麼能看見 59% 的月面？</title>
+<meta name="description" content="以朔望月計算月相、月齡與照亮比例，並以近似模型模擬月球天平動（經度 ±7.9°、緯度 ±6.7°），解釋長期可見約 59% 月面的原因。教學模型，非精密曆表。">
+<style>
+:root{--bg:#0b1020;--card:#151c33;--card2:#1b2442;--ink:#eef1ff;--mut:#a7b0d4;--acc:#ffd97a;--acc2:#8fd0ff;--line:#2b3763;--good:#7ee2a8}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#23305e 0,var(--bg) 55%);color:var(--ink);line-height:1.65}
+.wrap{max-width:1060px;margin:0 auto;padding:16px 14px 40px}
+header{padding:22px 4px 8px}
+h1{font-size:clamp(1.5rem,5vw,2.3rem);margin:.1em 0}
+.sub{color:var(--mut);max-width:46em}
+.badge{display:inline-block;background:#2a2f14;color:var(--acc);border:1px solid #6b5d1e;border-radius:999px;padding:2px 12px;font-size:.85rem;margin:4px 6px 4px 0}
+.badge.blue{background:#12283a;color:var(--acc2);border-color:#27506e}
+.grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+@media(min-width:820px){.grid{grid-template-columns:1.15fr .85fr}.grid2{grid-template-columns:1fr 1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card h2{margin:.1em 0 .5em;font-size:1.15rem}
+.card h3{margin:1em 0 .3em;font-size:1rem;color:var(--acc)}
+canvas{width:100%;height:auto;display:block;background:#070b18;border:1px solid var(--line);border-radius:12px}
+label{display:block;font-size:.92rem;color:var(--mut);margin-top:12px}
+label b{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+input[type=date]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d1430;color:var(--ink);font-size:1rem;color-scheme:dark}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{background:#24305c;color:var(--ink);border:1px solid #3c4c8c;border-radius:10px;padding:9px 14px;font-size:.95rem;cursor:pointer;min-height:42px}
+button:hover{background:#2e3d73}
+button.primary{background:var(--acc);color:#241d02;border-color:var(--acc);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+@media(min-width:560px){.stats{grid-template-columns:repeat(3,1fr)}}
+.stat{background:#0d1430;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{font-size:.8rem;color:var(--mut)}
+.stat .v{font-size:1.25rem;font-weight:700}
+.stat .u{font-size:.8rem;color:var(--mut);font-weight:400}
+.bigphase{font-size:1.6rem;font-weight:800;color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600}
+.note{color:var(--mut);font-size:.9rem}
+.warn{background:#2a2110;border:1px solid #6b551e;border-radius:12px;padding:10px 14px;font-size:.92rem}
+ul{padding-left:1.25em;margin:.4em 0}
+footer{margin-top:26px;color:var(--mut);font-size:.86rem;border-top:1px solid var(--line);padding-top:14px}
+.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:.95rem}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+code{background:#0d1430;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">教學模型 · 近似計算</span><span class="badge blue">非精密曆表</span>
+  <h1>🌙 月相與天平動</h1>
+  <p class="sub">月球被潮汐鎖定，永遠以同一面朝向地球——但我們長期下來卻能看見約 <b>59%</b> 的月面。
+  原因是月球像在「點頭搖頭」：這就是<b>天平動（libration）</b>。選一個日期、拖動月齡，或按下播放，
+  看月相盈虧與月面特徵如何隨天平動左右上下擺動。</p>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>月面即時模擬（北半球視角）</h2>
+    <canvas id="moonCanvas" width="640" height="640" aria-label="月球月相與天平動模擬畫布"></canvas>
+    <p class="note">月海位置為近似經緯度投影；亮區為太陽照亮部分，暗區保留微弱「地照」效果僅供辨識特徵位移。
+    黃色十字為<b>視線中心（sub-Earth point）</b>在月面上的位置，其偏移即天平動。</p>
+    <div class="btns">
+      <button id="playBtn" class="primary" type="button">▶ 播放：時間快轉</button>
+      <button id="todayBtn" type="button">回到今天</button>
+      <button id="nextNewBtn" type="button">下一個新月 🌑</button>
+      <button id="nextFullBtn" type="button">下一個滿月 🌕</button>
+    </div>
+    <label for="speedSlider">播放速度 <b id="speedOut">1.0 天/秒</b></label>
+    <input id="speedSlider" type="range" min="0.1" max="5" step="0.1" value="1">
+    <label class="check"><input id="labelsToggle" type="checkbox" checked> 顯示月海名稱與經緯網格</label>
+  </section>
+
+  <section class="card">
+    <h2>日期與月相</h2>
+    <label for="dateInput">選擇日期（以該日世界時正午計算）</label>
+    <input id="dateInput" type="date">
+    <label for="ageSlider">拖動月齡 <b id="ageSliderOut">—</b>（0 = 新月，約 14.77 天 = 滿月）</label>
+    <input id="ageSlider" type="range" min="0" max="29.53" step="0.05" value="0">
+    <p style="margin:14px 0 0"><span class="bigphase" id="phaseName">—</span>
+      <span class="note" id="phaseDir"></span></p>
+    <div class="stats">
+      <div class="stat"><div class="k">月齡（近似）</div><div class="v"><span id="ageOut">—</span> <span class="u">天</span></div></div>
+      <div class="stat"><div class="k">照亮比例</div><div class="v"><span id="illumOut">—</span><span class="u">%</span></div></div>
+      <div class="stat"><div class="k">日月距角（近似）</div><div class="v"><span id="elongOut">—</span><span class="u">°</span></div></div>
+      <div class="stat"><div class="k">天平動・經度</div><div class="v"><span id="libLonOut">—</span><span class="u">°</span></div></div>
+      <div class="stat"><div class="k">天平動・緯度</div><div class="v"><span id="libLatOut">—</span><span class="u">°</span></div></div>
+      <div class="stat"><div class="k">視線中心（月面經緯）</div><div class="v" style="font-size:1rem" id="subEarthOut">—</div></div>
+      <div class="stat"><div class="k">地月距離（近似）</div><div class="v"><span id="distOut">—</span> <span class="u">km</span></div></div>
+      <div class="stat"><div class="k">視直徑（近似）</div><div class="v"><span id="angDiamOut">—</span><span class="u">′ 角分</span></div></div>
+      <div class="stat"><div class="k">近地點／遠地點</div><div class="v" style="font-size:1rem" id="apsisOut">—</div></div>
+    </div>
+    <p class="note">下一個新月：<b id="nextNewOut">—</b><br>下一個滿月：<b id="nextFullOut">—</b>
+    <br>（以平均朔望月推算，實際時刻可差數小時，屬近似估計。）</p>
+    <div class="warn">⚠️ 本頁為<b>教學近似模型</b>：月相以平均朔望月 29.530588853 天推算，天平動以簡化諧波模型估計，
+    未計入完整月球曆表擾動。結果適合理解原理，<b>不適合</b>日月食預報、航海或精密觀測規劃。</div>
+  </section>
+</div>
+
+<div class="grid grid2">
+  <section class="card">
+    <h2>天平動軌跡（視線中心如何繞圈）</h2>
+    <canvas id="libCanvas" width="640" height="460" aria-label="天平動經緯度軌跡圖"></canvas>
+    <p class="note">橫軸為經度天平動（極值約 ±7.9°）、縱軸為緯度天平動（極值約 ±6.7°）。
+    曲線為所選日期前後各 40 天的近似軌跡，黃點為目前位置。兩個週期不同
+    （近點月 27.55 天 vs 交點月 27.21 天），所以軌跡不會簡單重複，而是緩慢進動、織出複雜圖案。</p>
+  </section>
+
+  <section class="card">
+    <h2>未來新月與滿月（近似推算）</h2>
+    <table>
+      <thead><tr><th>事件</th><th>日期（UTC，近似）</th><th>距離所選日期</th></tr></thead>
+      <tbody id="eventsBody"></tbody>
+    </table>
+    <p class="note">以平均朔望月由已知新月時刻（2000-01-06 18:14 UTC）推算；真實新月／滿月時刻因月球軌道偏心與擾動，
+    可與此估計相差數小時。</p>
+    <h3>月相名稱對照</h3>
+    <ul>
+      <li>月齡 ≈ 0：<b>新月（朔）</b>，照亮 0%</li>
+      <li>月齡 ≈ 3.7：<b>娥眉月</b>，照亮約 15%</li>
+      <li>月齡 ≈ 7.38：<b>上弦月</b>，右半亮（北半球）</li>
+      <li>月齡 ≈ 11.1：<b>盈凸月</b></li>
+      <li>月齡 ≈ 14.77：<b>滿月（望）</b>，照亮 100%</li>
+      <li>月齡 ≈ 22.15：<b>下弦月</b>，左半亮</li>
+      <li>月齡 ≈ 25.8：<b>殘月</b>，黎明前東方天空</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <h2>為什麼長期能看見 59% 的月面？</h2>
+  <p>任一瞬間我們只能看見月球的 50%。但視線中心會在月面上緩慢漂移，邊緣地帶輪流探出頭來，累積可見面積便超過一半：</p>
+  <ul>
+    <li><b>經度天平動（±7.9°）</b>：月球自轉速度均勻，但公轉角速度因軌道偏心（e≈0.055）而忽快忽慢。
+      近地點附近公轉超前自轉，露出東側邊緣；遠地點附近則露出西側。週期為近點月 27.55455 天。</li>
+    <li><b>緯度天平動（±6.7°）</b>：月球自轉軸相對軌道面傾斜約 6.68°（軌道傾角 5.14° + 赤道傾角 1.54°），
+      於是南北極附近地帶輪流朝向地球。週期為交點月 27.21222 天。</li>
+    <li><b>周日天平動（約 ±1°）</b>：觀測者隨地球自轉在地表移動，月升與月落時視角不同，像左右探頭看一顆球。</li>
+    <li><b>物理天平動</b>：月球本體的真實微小擺動，幅度僅角分等級，可忽略但確實存在。</li>
+  </ul>
+  <p>把經度 ±7.9°、緯度 ±6.7° 再加上周日天平動約 1° 的視角擴展，用球面網格數值積分計算
+  「曾經被看見過」的面積比例，本頁模型得到約 <b id="visibleOut">—</b>，
+  與教科書常引用的 <b>59%</b> 一致（其餘 41% 永遠背對地球，須靠探測器才能看見）。
+  此為近似模型估計值，實際數值依定義與時間跨度略有出入。</p>
+  <h3>本頁的計算方式（近似／估計）</h3>
+  <ul>
+    <li>月齡 =（日期 − 2000-01-06 18:14 UTC）mod 29.530588853 天；照亮比例 = (1 − cos(2π·月齡/朔望月)) / 2。</li>
+    <li>經度天平動 ≈ 7.9°·sin(平近點角)（教學諧波近似，實際還含出差等擾動項）；緯度天平動 ≈ −6.7°·sin(緯度幅角)。</li>
+    <li>地月距離 ≈ 384,400·(1 − 0.0549·cos(平近點角)) km，範圍約 36.3 萬–40.6 萬 km（近似）。</li>
+    <li>平近點角與緯度幅角採平均軌道根數（Meeus 低精度公式），屬估計而非精密曆表。</li>
+  </ul>
+</section>
+
+<footer>
+  <p><b>免責聲明 Disclaimer</b>：本網站為非營利教育用途的教學模擬，所有數值均為近似／估計，
+  不構成專業天文、航海或觀測規劃建議；精密時刻請查閱中央氣象署或天文曆表等權威來源。
+  Educational / non-profit use only; values are approximations, not professional advice.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+var SYNODIC=29.530588853, ANOMALISTIC=27.55455, DRACONIC=27.21222, SIDEREAL=27.321661;
+var REF_NEW_MS=Date.UTC(2000,0,6,18,14,0); // known new moon epoch
+var LIB_LON_AMP=7.9, LIB_LAT_AMP=6.7, DIURNAL=1.0;
+var MOON_RADIUS_KM=1737.4, MEAN_DIST_KM=384400, ECC=0.0549;
+var D2R=Math.PI/180;
+function norm360(x){x%=360;return x<0?x+360:x;}
+function toMs(d){
+  if(d==null)return Date.now();
+  if(d instanceof Date)return d.getTime();
+  if(typeof d==="number")return d;
+  var t=Date.parse(d); return isNaN(t)?Date.now():t;
+}
+function phaseName(age){
+  var p=((age%SYNODIC)+SYNODIC)%SYNODIC/SYNODIC;
+  if(p<0.0339||p>=0.9661)return "新月";
+  if(p<0.2161)return "娥眉月";
+  if(p<0.2839)return "上弦月";
+  if(p<0.4661)return "盈凸月";
+  if(p<0.5339)return "滿月";
+  if(p<0.7161)return "虧凸月";
+  if(p<0.7839)return "下弦月";
+  return "殘月";
+}
+function moonPhase(date){
+  var ms=toMs(date);
+  var days=(ms-REF_NEW_MS)/86400000;
+  var age=((days%SYNODIC)+SYNODIC)%SYNODIC;
+  var phase=age/SYNODIC;
+  var illum=(1-Math.cos(2*Math.PI*phase))/2;
+  return {dateMs:ms,ageDays:age,phase:phase,illumination:illum,
+    name:phaseName(age),waxing:phase<0.5,elongationDeg:phase*360,
+    daysSinceRef:days};
+}
+/* Mean orbital elements (Meeus low-precision), degrees. Approximation. */
+function meanElements(date){
+  var ms=toMs(date);
+  var jd=ms/86400000+2440587.5;
+  var T=(jd-2451545.0)/36525;
+  return {
+    jd:jd,T:T,
+    meanLongitude:norm360(218.3165+481267.8813*T),
+    elongation:norm360(297.8502+445267.1115*T),
+    sunAnomaly:norm360(357.5291+35999.0503*T),
+    meanAnomaly:norm360(134.9634+477198.8676*T),   // M' : 0 at perigee
+    argLatitude:norm360(93.2721+483202.0175*T)      // F  : 0 at ascending node
+  };
+}
+/* Optical libration, simplified harmonic teaching model (approximation).
+   Longitude: uniform rotation vs non-uniform orbital motion (equation of
+   centre, amplitude ~7.9 deg incl. evection). Latitude: axial tilt 6.68 deg.
+   Sign convention: positive lon = sub-Earth point shifted toward lunar east
+   (Mare Crisium side); positive lat = shifted toward lunar north. */
+function libration(date){
+  var el=meanElements(date);
+  var lon=LIB_LON_AMP*Math.sin(el.meanAnomaly*D2R);
+  var lat=-LIB_LAT_AMP*Math.sin(el.argLatitude*D2R);
+  return {lonDeg:lon,latDeg:lat,meanAnomalyDeg:el.meanAnomaly,
+    argLatitudeDeg:el.argLatitude};
+}
+function moonDistance(date){
+  var el=meanElements(date);
+  var dist=MEAN_DIST_KM*(1-ECC*Math.cos(el.meanAnomaly*D2R));
+  var angDiamArcmin=2*Math.atan(MOON_RADIUS_KM/dist)/D2R*60;
+  return {distanceKm:dist,angularDiameterArcmin:angDiamArcmin,
+    meanAnomalyDeg:el.meanAnomaly,
+    nearPerigee:Math.abs(((el.meanAnomaly+180)%360)-180)<30,
+    nearApogee:Math.abs(el.meanAnomaly-180)<30};
+}
+function nextPhase(date,targetPhase){ // targetPhase 0=new, 0.5=full
+  var ph=moonPhase(date);
+  var delta=((targetPhase-ph.phase)%1+1)%1;
+  if(delta<1e-9)delta=1;
+  var days=delta*SYNODIC;
+  return {dateMs:ph.dateMs+days*86400000,daysUntil:days,
+    type:targetPhase===0?"新月":"滿月"};
+}
+function upcomingEvents(date,count){
+  count=count||8;
+  var ms=toMs(date),out=[],cursor=ms;
+  for(var i=0;i<count;i++){
+    var n=nextPhase(cursor,0),f=nextPhase(cursor,0.5);
+    var ev=n.dateMs<f.dateMs?n:f;
+    out.push({type:ev.type,dateMs:ev.dateMs,daysUntil:(ev.dateMs-ms)/86400000});
+    cursor=ev.dateMs+3600000;
+  }
+  return out;
+}
+/* Fraction of lunar surface ever visible: spherical grid union over the
+   libration extremes (longitude/latitude amplitudes + diurnal ~1 deg).
+   Approximation; textbook value ~59%. */
+function visibleFractionModel(includeDiurnal){
+  var L=LIB_LON_AMP+(includeDiurnal===false?0:DIURNAL);
+  var B=LIB_LAT_AMP+(includeDiurnal===false?0:DIURNAL);
+  var tot=0,vis=0,lat,lon,l,b,seen,la,lo,bb,ll,w;
+  for(lat=-89;lat<=89;lat+=2){
+    la=lat*D2R; w=Math.cos(la);
+    for(lon=-179;lon<=179;lon+=2){
+      lo=lon*D2R; tot+=w; seen=false;
+      for(l=-L;l<=L+0.01&&!seen;l+=1.6){
+        ll=l*D2R;
+        for(b=-B;b<=B+0.01;b+=1.6){
+          bb=b*D2R;
+          if(Math.sin(la)*Math.sin(bb)+Math.cos(la)*Math.cos(bb)*Math.cos(lo-ll)>0){seen=true;break;}
+        }
+      }
+      if(seen)vis+=w;
+    }
+  }
+  return vis/tot;
+}
+function info(date){
+  var ms=toMs(date);
+  return {dateMs:ms,phase:moonPhase(ms),libration:libration(ms),
+    distance:moonDistance(ms),nextNew:nextPhase(ms,0),nextFull:nextPhase(ms,0.5)};
+}
+
+/* ---------- rendering ---------- */
+var MARIA=[
+  {name:"雨海",lat:35,lon:-15,r:0.30},{name:"澄海",lat:27,lon:18,r:0.20},
+  {name:"靜海",lat:8,lon:31,r:0.24},{name:"危海",lat:17,lon:59,r:0.16},
+  {name:"雲海",lat:-21,lon:-17,r:0.22},{name:"濕海",lat:-24,lon:-39,r:0.14},
+  {name:"豐富海",lat:-8,lon:52,r:0.20},{name:"風暴洋",lat:18,lon:-57,r:0.42},
+  {name:"冷海",lat:56,lon:0,r:0.20},{name:"汽海",lat:13,lon:4,r:0.11},
+  {name:"酒海",lat:-15,lon:35,r:0.13},{name:"第谷坑",lat:-43,lon:-11,r:0.07,bright:true},
+  {name:"哥白尼坑",lat:10,lon:-20,r:0.08,bright:true},
+  {name:"克卜勒坑",lat:8,lon:-38,r:0.06,bright:true},
+  {name:"阿利斯塔克坑",lat:24,lon:-47,r:0.06,bright:true}
+];
+function project(lat,lon,lib){
+  var phi=lat*D2R, dl=(lon-lib.lonDeg)*D2R, b=lib.latDeg*D2R;
+  var x=Math.cos(phi)*Math.sin(dl);
+  var y=Math.sin(phi)*Math.cos(b)-Math.cos(phi)*Math.cos(dl)*Math.sin(b);
+  var z=Math.sin(phi)*Math.sin(b)+Math.cos(phi)*Math.cos(dl)*Math.cos(b);
+  return {x:x,y:y,z:z};
+}
+function litPath(ctx,cx,cy,R,phase){
+  var k=Math.cos(2*Math.PI*phase),i,th,x,y;
+  ctx.beginPath();
+  if(phase<0.5){ // waxing: lit on the right (N hemisphere)
+    for(i=0;i<=60;i++){th=(-90+180*i/60)*D2R;x=cx+R*Math.cos(th);y=cy+R*Math.sin(th);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    for(i=1;i<=60;i++){th=(90+180*i/60)*D2R;x=cx-k*R*Math.cos(th);y=cy+R*Math.sin(th);
+      ctx.lineTo(x,y);}
+  }else{ // waning: lit on the left
+    for(i=0;i<=60;i++){th=(90+180*i/60)*D2R;x=cx+R*Math.cos(th);y=cy+R*Math.sin(th);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    for(i=1;i<=60;i++){th=(270+180*i/60)*D2R;x=cx-k*R*Math.cos(th);y=cy+R*Math.sin(th);
+      ctx.lineTo(x,y);}
+  }
+  ctx.closePath();
+}
+function drawDisc(ctx,cx,cy,R,lib,showLabels,bright){
+  var i,p,m;
+  ctx.save();
+  ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.clip();
+  ctx.fillStyle=bright?"#d9dce6":"#232838";ctx.fillRect(cx-R,cy-R,2*R,2*R);
+  // subtle highland shading
+  var g=ctx.createRadialGradient(cx-R*0.35,cy-R*0.35,R*0.1,cx,cy,R);
+  g.addColorStop(0,bright?"rgba(255,255,255,0.25)":"rgba(255,255,255,0.05)");
+  g.addColorStop(1,"rgba(0,0,0,0.35)");
+  ctx.fillStyle=g;ctx.fillRect(cx-R,cy-R,2*R,2*R);
+  for(i=0;i<MARIA.length;i++){
+    m=MARIA[i];p=project(m.lat,m.lon,lib);
+    if(p.z<=0.02)continue;
+    var rr=m.r*R*Math.max(0.25,p.z);
+    ctx.beginPath();
+    ctx.ellipse(cx+p.x*R,cy-p.y*R,rr,rr*0.82,0.4,0,2*Math.PI);
+    ctx.fillStyle=m.bright?(bright?"#f4f6ff":"#3a415c"):(bright?"#7d8499":"#151a2a");
+    ctx.fill();
+  }
+  if(showLabels){
+    ctx.strokeStyle=bright?"rgba(40,50,90,0.35)":"rgba(140,160,220,0.25)";
+    ctx.lineWidth=1;
+    var glon,glat,pts,j;
+    for(glon=-60;glon<=60;glon+=30){
+      ctx.beginPath();
+      for(j=0;j<=40;j++){glat=-85+170*j/40;p=project(glat,glon,lib);
+        if(p.z<=0)continue;
+        var px=cx+p.x*R,py=cy-p.y*R;
+        j===0||project(glat-170/40,glon,lib).z<=0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+      ctx.stroke();
+    }
+    for(glat=-60;glat<=60;glat+=30){
+      ctx.beginPath();
+      for(j=0;j<=60;j++){glon=-89+178*j/60;p=project(glat,glon,lib);
+        if(p.z<=0)continue;
+        var qx=cx+p.x*R,qy=cy-p.y*R;
+        j===0||project(glat,glon-178/60,lib).z<=0?ctx.moveTo(qx,qy):ctx.lineTo(qx,qy);}
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  if(showLabels&&bright){
+    ctx.font="600 "+Math.max(11,R*0.055)+"px system-ui,sans-serif";
+    ctx.textAlign="center";
+    for(i=0;i<MARIA.length;i++){
+      m=MARIA[i];p=project(m.lat,m.lon,lib);
+      if(p.z<0.45)continue;
+      ctx.fillStyle="rgba(20,26,48,0.85)";
+      ctx.fillText(m.name,cx+p.x*R,cy-p.y*R+m.r*R+14);
+    }
+  }
+}
+function drawMoon(inf){
+  var cv=document.getElementById("moonCanvas");if(!cv)return;
+  var ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
+  var W=cv.width,H=cv.height,cx=W/2,cy=H/2,R=Math.min(W,H)*0.42;
+  ctx.clearRect(0,0,W,H);
+  // stars (deterministic pseudo-random)
+  var seed=42,i;
+  ctx.fillStyle="rgba(255,255,255,0.7)";
+  for(i=0;i<140;i++){seed=(seed*1103515245+12345)%2147483648;
+    var sx=seed%W;seed=(seed*1103515245+12345)%2147483648;var sy=seed%H;
+    if(Math.hypot(sx-cx,sy-cy)>R+8)ctx.fillRect(sx,sy,1.6,1.6);}
+  var show=document.getElementById("labelsToggle").checked;
+  drawDisc(ctx,cx,cy,R,inf.libration,show,false);           // earthshine side
+  ctx.save();litPath(ctx,cx,cy,R,inf.phase.phase);ctx.clip();
+  drawDisc(ctx,cx,cy,R,inf.libration,show,true);            // lit side
+  ctx.restore();
+  ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);
+  ctx.strokeStyle="rgba(200,212,255,0.55)";ctx.lineWidth=1.5;ctx.stroke();
+  // sub-Earth point cross (disc centre by construction) + mean centre marker
+  var mean=project(0,0,inf.libration);
+  ctx.strokeStyle="#ffd97a";ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(cx-12,cy);ctx.lineTo(cx+12,cy);ctx.moveTo(cx,cy-12);ctx.lineTo(cx,cy+12);
+  ctx.stroke();
+  ctx.beginPath();ctx.arc(cx+mean.x*R,cy-mean.y*R,6,0,2*Math.PI);
+  ctx.strokeStyle="#8fd0ff";ctx.stroke();
+  ctx.font="13px system-ui,sans-serif";ctx.textAlign="left";
+  ctx.fillStyle="#ffd97a";ctx.fillText("＋ 視線中心",cx+16,cy-14);
+  ctx.fillStyle="#8fd0ff";ctx.fillText("○ 月面經緯原點 (0°,0°)",cx+mean.x*R+10,cy-mean.y*R+4);
+  ctx.fillStyle="#a7b0d4";
+  ctx.fillText("東 →（危海側）",cx+R*0.55,cy+R+26);
+  ctx.fillText("← 西（風暴洋側）",cx-R*0.95,cy+R+26);
+}
+function drawLibChart(inf){
+  var cv=document.getElementById("libCanvas");if(!cv)return;
+  var ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
+  var W=cv.width,H=cv.height,pad=52;
+  ctx.clearRect(0,0,W,H);
+  function X(lon){return pad+(lon+10)/20*(W-2*pad);}
+  function Y(lat){return H-pad-(lat+9)/18*(H-2*pad);}
+  ctx.strokeStyle="#2b3763";ctx.fillStyle="#a7b0d4";ctx.font="12px system-ui,sans-serif";
+  var v;
+  for(v=-8;v<=8;v+=4){ctx.beginPath();ctx.moveTo(X(v),pad);ctx.lineTo(X(v),H-pad);ctx.stroke();
+    ctx.textAlign="center";ctx.fillText(v+"°",X(v),H-pad+18);}
+  for(v=-6;v<=6;v+=3){ctx.beginPath();ctx.moveTo(pad,Y(v));ctx.lineTo(W-pad,Y(v));ctx.stroke();
+    ctx.textAlign="right";ctx.fillText(v+"°",pad-6,Y(v)+4);}
+  ctx.setLineDash([5,5]);ctx.strokeStyle="#6b5d1e";
+  ctx.strokeRect(X(-LIB_LON_AMP),Y(LIB_LAT_AMP),X(LIB_LON_AMP)-X(-LIB_LON_AMP),Y(-LIB_LAT_AMP)-Y(LIB_LAT_AMP));
+  ctx.setLineDash([]);
+  ctx.fillStyle="#ffd97a";ctx.textAlign="left";
+  ctx.fillText("極值範圍 ±7.9° × ±6.7°",X(-LIB_LON_AMP)+4,Y(LIB_LAT_AMP)-6);
+  ctx.strokeStyle="#8fd0ff";ctx.lineWidth=2;ctx.beginPath();
+  for(var d=-40;d<=40;d+=0.5){
+    var lb=libration(inf.dateMs+d*86400000);
+    d===-40?ctx.moveTo(X(lb.lonDeg),Y(lb.latDeg)):ctx.lineTo(X(lb.lonDeg),Y(lb.latDeg));
+  }
+  ctx.stroke();ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(X(inf.libration.lonDeg),Y(inf.libration.latDeg),7,0,2*Math.PI);
+  ctx.fillStyle="#ffd97a";ctx.fill();
+  ctx.fillStyle="#eef1ff";ctx.textAlign="center";
+  ctx.fillText("經度天平動 →",W/2,H-8);
+  ctx.save();ctx.translate(14,H/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText("緯度天平動 →",0,0);ctx.restore();
+}
+
+/* ---------- UI state ---------- */
+var state={dateMs:Date.now(),playing:false,speed:1,lastFrame:0};
+function fmtDate(ms){
+  var d=new Date(ms);
+  function p(n){return (n<10?"0":"")+n;}
+  return d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate())+
+    " "+p(d.getUTCHours())+":"+p(d.getUTCMinutes())+" UTC";
+}
+function fmtSigned(x){return (x>=0?"+":"")+x.toFixed(2);}
+function setDate(date){
+  state.dateMs=toMs(date);
+  var inf=info(state.dateMs);
+  var d=new Date(state.dateMs);
+  function p(n){return (n<10?"0":"")+n;}
+  document.getElementById("dateInput").value=
+    d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate());
+  document.getElementById("ageSlider").value=inf.phase.ageDays;
+  document.getElementById("ageSliderOut").textContent=inf.phase.ageDays.toFixed(2)+" 天";
+  document.getElementById("phaseName").textContent=inf.phase.name;
+  document.getElementById("phaseDir").textContent=inf.phase.waxing?
+    "（盈：亮區漸增，傍晚可見）":"（虧：亮區漸減，清晨可見）";
+  document.getElementById("ageOut").textContent=inf.phase.ageDays.toFixed(2);
+  document.getElementById("illumOut").textContent=(inf.phase.illumination*100).toFixed(1);
+  document.getElementById("elongOut").textContent=inf.phase.elongationDeg.toFixed(0);
+  document.getElementById("libLonOut").textContent=fmtSigned(inf.libration.lonDeg);
+  document.getElementById("libLatOut").textContent=fmtSigned(inf.libration.latDeg);
+  document.getElementById("subEarthOut").textContent=
+    fmtSigned(inf.libration.lonDeg)+"°, "+fmtSigned(inf.libration.latDeg)+"°";
+  document.getElementById("distOut").textContent=
+    Math.round(inf.distance.distanceKm).toLocaleString("en-US");
+  document.getElementById("angDiamOut").textContent=
+    inf.distance.angularDiameterArcmin.toFixed(1);
+  document.getElementById("apsisOut").textContent=
+    inf.distance.nearPerigee?"接近近地點":(inf.distance.nearApogee?"接近遠地點":"—");
+  document.getElementById("nextNewOut").textContent=
+    fmtDate(inf.nextNew.dateMs)+"（"+inf.nextNew.daysUntil.toFixed(1)+" 天後）";
+  document.getElementById("nextFullOut").textContent=
+    fmtDate(inf.nextFull.dateMs)+"（"+inf.nextFull.daysUntil.toFixed(1)+" 天後）";
+  var evs=upcomingEvents(state.dateMs,8),html="",i;
+  for(i=0;i<evs.length;i++){
+    html+="<tr><td>"+(evs[i].type==="新月"?"🌑 新月":"🌕 滿月")+"</td><td>"+
+      fmtDate(evs[i].dateMs)+"</td><td>"+evs[i].daysUntil.toFixed(1)+" 天後</td></tr>";
+  }
+  document.getElementById("eventsBody").innerHTML=html;
+  drawMoon(inf);drawLibChart(inf);
+  return inf;
+}
+function setAge(ageDays){
+  var ph=moonPhase(state.dateMs);
+  var delta=ageDays-ph.ageDays;
+  return setDate(state.dateMs+delta*86400000);
+}
+function tick(ts){
+  if(!state.playing)return;
+  if(state.lastFrame){
+    var dt=(ts-state.lastFrame)/1000;
+    setDate(state.dateMs+dt*state.speed*86400000);
+  }
+  state.lastFrame=ts;
+  if(typeof requestAnimationFrame==="function")requestAnimationFrame(tick);
+}
+function setPlaying(on){
+  state.playing=!!on;state.lastFrame=0;
+  document.getElementById("playBtn").textContent=state.playing?"⏸ 暫停":"▶ 播放：時間快轉";
+  if(state.playing&&typeof requestAnimationFrame==="function")requestAnimationFrame(tick);
+  return state.playing;
+}
+document.getElementById("dateInput").addEventListener("change",function(e){
+  if(e.target.value)setDate(Date.parse(e.target.value+"T12:00:00Z"));
+});
+document.getElementById("ageSlider").addEventListener("input",function(e){
+  setAge(parseFloat(e.target.value));
+});
+document.getElementById("speedSlider").addEventListener("input",function(e){
+  state.speed=parseFloat(e.target.value);
+  document.getElementById("speedOut").textContent=state.speed.toFixed(1)+" 天/秒";
+});
+document.getElementById("playBtn").addEventListener("click",function(){setPlaying(!state.playing);});
+document.getElementById("todayBtn").addEventListener("click",function(){setDate(Date.now());});
+document.getElementById("nextNewBtn").addEventListener("click",function(){
+  setDate(nextPhase(state.dateMs,0).dateMs);});
+document.getElementById("nextFullBtn").addEventListener("click",function(){
+  setDate(nextPhase(state.dateMs,0.5).dateMs);});
+document.getElementById("labelsToggle").addEventListener("change",function(){setDate(state.dateMs);});
+
+document.getElementById("visibleOut").textContent=
+  "約 "+(visibleFractionModel(true)*100).toFixed(1)+"%";
+setDate(Date.now());
+
+window.__app={
+  SYNODIC:SYNODIC,ANOMALISTIC:ANOMALISTIC,DRACONIC:DRACONIC,SIDEREAL:SIDEREAL,
+  LIB_LON_AMP:LIB_LON_AMP,LIB_LAT_AMP:LIB_LAT_AMP,REF_NEW_MS:REF_NEW_MS,
+  MARIA:MARIA,state:state,
+  moonPhase:moonPhase,phaseName:phaseName,meanElements:meanElements,
+  libration:libration,moonDistance:moonDistance,nextPhase:nextPhase,
+  upcomingEvents:upcomingEvents,visibleFractionModel:visibleFractionModel,
+  info:info,project:project,setDate:setDate,setAge:setAge,setPlaying:setPlaying
+};
+</script>
+</body>
+</html>
