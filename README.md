@@ -1,6 +1,6 @@
 # 月相與天平動 Lunar Libration
 
-🌐 Live: https://kavalan-whisky.github.io/lunar-libration/
+🌐 Live: https://whiskyboss.github.io/lunar-libration/
 
 以朔望月計算月相、月齡與照亮比例，並以近似諧波模型模擬月球天平動
 （經度 ±7.9°、緯度 ±6.7°），解釋為什麼長期下來能看見約 59% 的月面。
